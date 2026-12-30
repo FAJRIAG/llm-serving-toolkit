@@ -24,7 +24,7 @@ jobs:
       - name: Validate Jupyter notebook JSON
         run: |
           python3 -m json.tool amd-rocm/mi300x_chat_benchmark.ipynb > /dev/null
-          python3 -m json.tool kaggle-dual-t4/ollama_openai_server.ipynb > /dev/null
+          python3 -m json.tool dual-t4/ollama_openai_server.ipynb > /dev/null
 
       - name: Secret hygiene check
         run: |

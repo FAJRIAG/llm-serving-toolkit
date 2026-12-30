@@ -29,7 +29,7 @@ flowchart LR
 | :--- | :--- | :--- | :--- |
 | [`modal/vllm_serverless.py`](modal/vllm_serverless.py) | NVIDIA L40S / H100 | **vLLM** (`v0.24.0`) | Native block-FP8, MTP speculative decoding (`num_speculative_tokens=3`), FP8 KV cache, persistent HF cache `Volume`, scale-to-zero (`scaledown_window=120s`), Bearer API key auth. |
 | [`amd-rocm/mi300x_chat_benchmark.ipynb`](amd-rocm/mi300x_chat_benchmark.ipynb) | AMD Instinct MI300X (192 GB) | **PyTorch ROCm + Transformers** | Bypasses ROCm Triton FP8 autotuner crash via `FineGrainedFP8Config(dequantize=True)`, Markdown streaming chat UI, real-time **tok/s & TTFT** telemetry, thread-safe Stop/Clear controls. |
-| [`kaggle-dual-t4/ollama_openai_server.ipynb`](kaggle-dual-t4/ollama_openai_server.ipynb) | 2× NVIDIA Tesla T4 (30 GB) | **Ollama + GGUF** | Multi-GPU layer split (`q8_0` KV cache + Flash Attention), direct Hugging Face GGUF fetch, custom **Qwen3 Tool-Calling & Thinking `Modelfile`** (`num_ctx=32768`), IPv4 HTTPS tunnel via `pyngrok`. |
+| [`dual-t4/ollama_openai_server.ipynb`](dual-t4/ollama_openai_server.ipynb) | 2× NVIDIA Tesla T4 (30 GB) | **Ollama + GGUF** | Multi-GPU layer split (`q8_0` KV cache + Flash Attention), direct Hugging Face GGUF fetch, custom **Qwen3 Tool-Calling & Thinking `Modelfile`** (`num_ctx=32768`), IPv4 HTTPS tunnel via `pyngrok`. |
 | [`examples/test_openai_client.py`](examples/test_openai_client.py) | Any client | **Python stdlib** | Zero-dependency streaming SSE client that measures **TTFT** and decode throughput against any `/v1/chat/completions` endpoint. |
 
 ---
@@ -64,7 +64,7 @@ modal deploy modal/vllm_serverless.py
 Upload `amd-rocm/mi300x_chat_benchmark.ipynb` to an AMD ROCm Jupyter environment and click **Run All**.
 
 ### 3. Dual-T4 Ollama OpenAI-Compatible Server
-Upload `kaggle-dual-t4/ollama_openai_server.ipynb` to a dual-T4 environment (`GPU T4 x2`, Internet enabled), provide `NGROK_AUTHTOKEN` when prompted, and click **Run All**.
+Upload `dual-t4/ollama_openai_server.ipynb` to a dual-T4 environment (`GPU T4 x2`, Internet enabled), provide `NGROK_AUTHTOKEN` when prompted, and click **Run All**.
 
 ### 4. Verify with the Included Client
 ```bash
@@ -85,7 +85,7 @@ llm-serving-toolkit/
 │   └── mi300x_chat_benchmark.ipynb       # MI300X ROCm inference + Markdown UI + TPS meter
 ├── examples/
 │   └── test_openai_client.py             # Zero-dependency streaming OpenAI client & benchmark
-├── kaggle-dual-t4/
+├── dual-t4/
 │   └── ollama_openai_server.ipynb        # Dual-T4 Ollama GGUF + Tool-Calling OpenAI server
 ├── modal/
 │   └── vllm_serverless.py                # Serverless vLLM (FP8 + MTP + scale-to-zero)
