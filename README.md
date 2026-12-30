@@ -96,3 +96,11 @@ llm-serving-toolkit/
 
 ## Security
 All credentials (`HF_TOKEN`, `VLLM_API_KEY`, `NGROK_AUTHTOKEN`) are loaded strictly from environment variables, platform secrets, or runtime prompts. CI enforces a secret hygiene check on every push and pull request.
+
+---
+
+## Author
+
+Built and maintained by **FAJRI AG** ([@FAJRIAG](https://github.com/FAJRIAG)).
+
+Licensed under the [MIT License](LICENSE).
