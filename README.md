@@ -1,33 +1,54 @@
 # Open-Weight LLM Serving Toolkit
 
-Production-oriented templates and notebooks for deploying **OpenAI-compatible (`/v1`) open-weight LLM inference** across three GPU backends: **Serverless vLLM (Modal)**, **AMD Instinct MI300X (ROCm)**, and **Dual NVIDIA Tesla T4 (Ollama + GGUF)**.
+[![CI](https://github.com/FAJRIAG/llm-serving-toolkit/actions/workflows/ci.yml/badge.svg)](https://github.com/FAJRIAG/llm-serving-toolkit/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB.svg)](https://www.python.org/)
+[![OpenAI Compatible](https://img.shields.io/badge/API-OpenAI%20Compatible-10a37f.svg)](#quick-start)
 
-Works out of the box with any OpenAI-compatible client (`openai` Python/JS SDK, OpenCode, Cursor, Cline, Continue, LiteLLM, etc.).
+Production-oriented templates, benchmarks, and notebooks for deploying **OpenAI-compatible (`/v1`) open-weight LLM inference** across heterogeneous GPU infrastructure: **Modal Serverless vLLM (L40S/H100)**, **AMD Instinct MI300X (ROCm)**, and **Dual NVIDIA Tesla T4 (Ollama + GGUF)**.
+
+Designed to drop directly into any OpenAI-compatible client (`openai` SDK, OpenCode, Cursor, Cline, Continue, LiteLLM, or custom API gateways).
+
+---
 
 ## Architecture
 
 ```mermaid
 flowchart LR
     Client["OpenAI SDK / Coding CLI / Web UI"] -->|"POST /v1/chat/completions"| GW["OpenAI-Compatible Endpoint"]
-    GW --> B1["Modal Serverless vLLM<br/>(L40S / H100 · FP8 + MTP)"]
+    GW --> B1["Modal Serverless vLLM<br/>(L40S / H100 · Block-FP8 + MTP)"]
     GW --> B2["Dual NVIDIA T4 (30 GB)<br/>(Ollama · GGUF + Tool Calling)"]
-    Local["Jupyter Interactive UI"] --> B3["AMD Instinct MI300X (192 GB)<br/>(ROCm · Transformers + TPS Meter)"]
+    Notebook["Jupyter Interactive UI"] --> B3["AMD Instinct MI300X (192 GB)<br/>(ROCm · Transformers + TPS Meter)"]
 ```
 
-## Included Backends
+---
 
-| Directory | Hardware | Engine | Key Highlights |
+## Backends & Engineering Highlights
+
+| Component | Target Hardware | Serving Stack | Engineering Highlights |
 | :--- | :--- | :--- | :--- |
-| [`modal/vllm_serverless.py`](modal/vllm_serverless.py) | NVIDIA L40S / H100 | **vLLM** (`v0.24.0`) | Native block-FP8, MTP speculative decoding, FP8 KV cache, persistent HF cache volume, scale-to-zero (`scaledown_window=120s`). |
-| [`amd-rocm/mi300x_chat_benchmark.ipynb`](amd-rocm/mi300x_chat_benchmark.ipynb) | AMD Instinct MI300X (192 GB) | **PyTorch ROCm + Transformers** | Workaround for ROCm Triton FP8 autotuner bug via `FineGrainedFP8Config(dequantize=True)`, Markdown streaming chat UI, real-time **tok/s & TTFT** telemetry, Stop/Clear thread safety. |
-| [`kaggle-dual-t4/ollama_openai_server.ipynb`](kaggle-dual-t4/ollama_openai_server.ipynb) | 2× NVIDIA Tesla T4 (30 GB) | **Ollama + GGUF** | Multi-GPU split (`q8_0` KV cache + Flash Attention), direct Hugging Face GGUF download, custom **Qwen3 Tool-Calling + Thinking `Modelfile`** (`num_ctx=32768`), HTTPS tunnel via `pyngrok`. |
+| [`modal/vllm_serverless.py`](modal/vllm_serverless.py) | NVIDIA L40S / H100 | **vLLM** (`v0.24.0`) | Native block-FP8, MTP speculative decoding (`num_speculative_tokens=3`), FP8 KV cache, persistent HF cache `Volume`, scale-to-zero (`scaledown_window=120s`), Bearer API key auth. |
+| [`amd-rocm/mi300x_chat_benchmark.ipynb`](amd-rocm/mi300x_chat_benchmark.ipynb) | AMD Instinct MI300X (192 GB) | **PyTorch ROCm + Transformers** | Bypasses ROCm Triton FP8 autotuner crash via `FineGrainedFP8Config(dequantize=True)`, Markdown streaming chat UI, real-time **tok/s & TTFT** telemetry, thread-safe Stop/Clear controls. |
+| [`kaggle-dual-t4/ollama_openai_server.ipynb`](kaggle-dual-t4/ollama_openai_server.ipynb) | 2× NVIDIA Tesla T4 (30 GB) | **Ollama + GGUF** | Multi-GPU layer split (`q8_0` KV cache + Flash Attention), direct Hugging Face GGUF fetch, custom **Qwen3 Tool-Calling & Thinking `Modelfile`** (`num_ctx=32768`), IPv4 HTTPS tunnel via `pyngrok`. |
+| [`examples/test_openai_client.py`](examples/test_openai_client.py) | Any client | **Python stdlib** | Zero-dependency streaming SSE client that measures **TTFT** and decode throughput against any `/v1/chat/completions` endpoint. |
+
+---
 
 ## Measured Benchmarks (27B Parameter Model)
 
-| Backend | Precision / Format | VRAM Used | Decode Speed | Notes |
+| Backend | Precision / Format | VRAM Footprint | Decode Speed | Notes |
 | :--- | :--- | :--- | :--- | :--- |
-| AMD Instinct MI300X (192 GB) | BF16 (dequantized from FP8) | 53.8 GB | **~14.3 tok/s** | `transformers` eager inference, 16s weight load from cache |
-| 2× NVIDIA Tesla T4 (30 GB) | GGUF `IQ4_XS` | 15.8 GB (7.6 + 8.1 GB) | **~14.4 tok/s** | Ollama multi-GPU, full tool-calling & reasoning separation |
+| AMD Instinct MI300X (192 GB) | BF16 (dequantized from FP8) | 53.8 GB | **~14.3 tok/s** | `transformers` eager inference, 16s weight load from local cache |
+| 2× NVIDIA Tesla T4 (30 GB) | GGUF `IQ4_XS` | 15.8 GB (7.6 + 8.1 GB) | **~14.4 tok/s** | Ollama multi-GPU, full tool-calling & `<think>` reasoning separation |
+
+---
+
+## Engineering Notes & Troubleshooting
+
+- **ROCm 10.2 Triton FP8 Autotuner Bug:** Community `finegrained-fp8` Triton kernels can raise `TypeError: 'NoneType' object is not a mapping` in `triton/runtime/autotuner.py` on ROCm. Loading with `FineGrainedFP8Config(dequantize=True)` dequantizes FP8 checkpoints directly into BF16 rocBLAS GEMMs on MI300X with zero re-download.
+- **Ollama Tool-Calling + Reasoning Separation:** Importing raw GGUF weights without a tool-aware `TEMPLATE` causes `does not support tools` (HTTP 400) or leaks raw `<think>` tags into `message.content`. The included `Modelfile` implements the full Qwen3 `.Tools` + `.Thinking` template so coding agents receive clean tool calls and structured reasoning.
+
+---
 
 ## Quick Start
 
@@ -40,11 +61,38 @@ modal deploy modal/vllm_serverless.py
 ```
 
 ### 2. AMD MI300X (ROCm) Notebook
-Upload `amd-rocm/mi300x_chat_benchmark.ipynb` to an AMD ROCm Jupyter environment and run all cells. Set `HF_TOKEN` if using a gated model.
+Upload `amd-rocm/mi300x_chat_benchmark.ipynb` to an AMD ROCm Jupyter environment and click **Run All**.
 
 ### 3. Dual-T4 Ollama OpenAI-Compatible Server
-Upload `kaggle-dual-t4/ollama_openai_server.ipynb` to a dual-T4 environment (`GPU T4 x2`, Internet enabled), provide your `NGROK_AUTHTOKEN` when prompted, and run all cells. Connect any OpenAI client to the printed `Base URL` (`/v1`).
+Upload `kaggle-dual-t4/ollama_openai_server.ipynb` to a dual-T4 environment (`GPU T4 x2`, Internet enabled), provide `NGROK_AUTHTOKEN` when prompted, and click **Run All**.
 
-## Security Notes
-- Never commit API keys, `HF_TOKEN`, or `NGROK_AUTHTOKEN` to version control.
-- All scripts read credentials from environment variables, platform secrets, or interactive runtime prompts.
+### 4. Verify with the Included Client
+```bash
+export LLM_BASE_URL="https://your-endpoint/v1"
+export LLM_API_KEY="your-api-key"
+export LLM_MODEL="Qwen3.8-27B"
+python3 examples/test_openai_client.py "Explain KV cache quantization in 3 bullet points."
+```
+
+---
+
+## Repository Structure
+
+```text
+llm-serving-toolkit/
+├── .github/workflows/ci.yml              # Syntax, notebook JSON, and secret hygiene CI
+├── amd-rocm/
+│   └── mi300x_chat_benchmark.ipynb       # MI300X ROCm inference + Markdown UI + TPS meter
+├── examples/
+│   └── test_openai_client.py             # Zero-dependency streaming OpenAI client & benchmark
+├── kaggle-dual-t4/
+│   └── ollama_openai_server.ipynb        # Dual-T4 Ollama GGUF + Tool-Calling OpenAI server
+├── modal/
+│   └── vllm_serverless.py                # Serverless vLLM (FP8 + MTP + scale-to-zero)
+├── .gitignore
+├── LICENSE
+└── README.md
+```
+
+## Security
+All credentials (`HF_TOKEN`, `VLLM_API_KEY`, `NGROK_AUTHTOKEN`) are loaded strictly from environment variables, platform secrets, or runtime prompts. CI enforces a secret hygiene check on every push and pull request.
