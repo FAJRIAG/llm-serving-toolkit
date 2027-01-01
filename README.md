@@ -1,92 +1,92 @@
-# Open-Weight LLM Serving Toolkit
+# Toolkit Serving LLM Open-Weight
 
 [![CI](https://github.com/FAJRIAG/llm-serving-toolkit/actions/workflows/ci.yml/badge.svg)](https://github.com/FAJRIAG/llm-serving-toolkit/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB.svg)](https://www.python.org/)
-[![OpenAI Compatible](https://img.shields.io/badge/API-OpenAI%20Compatible-10a37f.svg)](#quick-start)
+[![OpenAI Compatible](https://img.shields.io/badge/API-OpenAI%20Compatible-10a37f.svg)](#mulai-cepat)
 
-Production-oriented templates, benchmarks, and notebooks for deploying **OpenAI-compatible (`/v1`) open-weight LLM inference** across heterogeneous GPU infrastructure: **Modal Serverless vLLM (L40S/H100)**, **AMD Instinct MI300X (ROCm)**, and **Dual NVIDIA Tesla T4 (Ollama + GGUF)**.
+Kumpulan template, notebook, dan benchmark siap pakai untuk men-deploy **inference LLM open-weight yang kompatibel dengan API OpenAI (`/v1`)** di tiga jenis infrastruktur GPU: **Modal Serverless vLLM (L40S/H100)**, **AMD Instinct MI300X (ROCm)**, dan **Dual NVIDIA Tesla T4 (Ollama + GGUF)**.
 
-Designed to drop directly into any OpenAI-compatible client (`openai` SDK, OpenCode, Cursor, Cline, Continue, LiteLLM, or custom API gateways).
+Langsung dapat dihubungkan ke klien OpenAI-compatible mana pun (`openai` SDK, OpenCode, Cursor, Cline, Continue, LiteLLM, maupun API gateway internal).
 
 ---
 
-## Architecture
+## Arsitektur
 
 ```mermaid
 flowchart LR
-    Client["OpenAI SDK / Coding CLI / Web UI"] -->|"POST /v1/chat/completions"| GW["OpenAI-Compatible Endpoint"]
+    Client["OpenAI SDK / Coding CLI / Web UI"] -->|"POST /v1/chat/completions"| GW["Endpoint OpenAI-Compatible"]
     GW --> B1["Modal Serverless vLLM<br/>(L40S / H100 · Block-FP8 + MTP)"]
     GW --> B2["Dual NVIDIA T4 (30 GB)<br/>(Ollama · GGUF + Tool Calling)"]
-    Notebook["Jupyter Interactive UI"] --> B3["AMD Instinct MI300X (192 GB)<br/>(ROCm · Transformers + TPS Meter)"]
+    Notebook["UI Interaktif Jupyter"] --> B3["AMD Instinct MI300X (192 GB)<br/>(ROCm · Transformers + Meter TPS)"]
 ```
 
 ---
 
-## Backends & Engineering Highlights
+## Daftar Backend & Sorotan Teknis
 
-| Component | Target Hardware | Serving Stack | Engineering Highlights |
+| Komponen | Target Hardware | Stack Serving | Sorotan Teknis |
 | :--- | :--- | :--- | :--- |
-| [`modal/vllm_serverless.py`](modal/vllm_serverless.py) | NVIDIA L40S / H100 | **vLLM** (`v0.24.0`) | Native block-FP8, MTP speculative decoding (`num_speculative_tokens=3`), FP8 KV cache, persistent HF cache `Volume`, scale-to-zero (`scaledown_window=120s`), Bearer API key auth. |
-| [`amd-rocm/mi300x_chat_benchmark.ipynb`](amd-rocm/mi300x_chat_benchmark.ipynb) | AMD Instinct MI300X (192 GB) | **PyTorch ROCm + Transformers** | Bypasses ROCm Triton FP8 autotuner crash via `FineGrainedFP8Config(dequantize=True)`, Markdown streaming chat UI, real-time **tok/s & TTFT** telemetry, thread-safe Stop/Clear controls. |
-| [`dual-t4/ollama_openai_server.ipynb`](dual-t4/ollama_openai_server.ipynb) | 2× NVIDIA Tesla T4 (30 GB) | **Ollama + GGUF** | Multi-GPU layer split (`q8_0` KV cache + Flash Attention), direct Hugging Face GGUF fetch, custom **Qwen3 Tool-Calling & Thinking `Modelfile`** (`num_ctx=32768`), IPv4 HTTPS tunnel via `pyngrok`. |
-| [`examples/test_openai_client.py`](examples/test_openai_client.py) | Any client | **Python stdlib** | Zero-dependency streaming SSE client that measures **TTFT** and decode throughput against any `/v1/chat/completions` endpoint. |
+| [`modal/vllm_serverless.py`](modal/vllm_serverless.py) | NVIDIA L40S / H100 | **vLLM** (`v0.24.0`) | Block-FP8 native, speculative decoding MTP (`num_speculative_tokens=3`), KV cache FP8, persistent cache Hugging Face via `Volume`, scale-to-zero (`scaledown_window=120s`), dan autentikasi Bearer API key. |
+| [`amd-rocm/mi300x_chat_benchmark.ipynb`](amd-rocm/mi300x_chat_benchmark.ipynb) | AMD Instinct MI300X (192 GB) | **PyTorch ROCm + Transformers** | Workaround bug autotuner Triton FP8 di ROCm lewat `FineGrainedFP8Config(dequantize=True)`, UI chat streaming Markdown, telemetri **tok/s & TTFT** real-time, serta tombol Stop/Clear thread-safe. |
+| [`dual-t4/ollama_openai_server.ipynb`](dual-t4/ollama_openai_server.ipynb) | 2× NVIDIA Tesla T4 (30 GB) | **Ollama + GGUF** | Split layer multi-GPU (KV cache `q8_0` + Flash Attention), unduh GGUF langsung dari Hugging Face, **`Modelfile` kustom Qwen3 Tool-Calling & Thinking** (`num_ctx=32768`), dan tunnel HTTPS IPv4 via `pyngrok`. |
+| [`examples/test_openai_client.py`](examples/test_openai_client.py) | Klien apa pun | **Python stdlib** | Klien SSE streaming tanpa dependensi tambahan untuk mengukur **TTFT** dan throughput decode ke endpoint `/v1/chat/completions`. |
 
 ---
 
-## Measured Benchmarks (27B Parameter Model)
+## Hasil Benchmark Terukur (Model 27B Parameter)
 
-| Backend | Precision / Format | VRAM Footprint | Decode Speed | Notes |
+| Backend | Presisi / Format | Penggunaan VRAM | Kecepatan Decode | Catatan |
 | :--- | :--- | :--- | :--- | :--- |
-| AMD Instinct MI300X (192 GB) | BF16 (dequantized from FP8) | 53.8 GB | **~14.3 tok/s** | `transformers` eager inference, 16s weight load from local cache |
-| 2× NVIDIA Tesla T4 (30 GB) | GGUF `IQ4_XS` | 15.8 GB (7.6 + 8.1 GB) | **~14.4 tok/s** | Ollama multi-GPU, full tool-calling & `<think>` reasoning separation |
+| AMD Instinct MI300X (192 GB) | BF16 (dequantized dari FP8) | 53,8 GB | **~14,3 tok/s** | `transformers` eager inference, muat bobot dari cache lokal 16 detik |
+| 2× NVIDIA Tesla T4 (30 GB) | GGUF `IQ4_XS` | 15,8–18,2 GB | **~14,4–17,5 tok/s** | Ollama multi-GPU, dukungan penuh tool-calling & pemisahan `<think>` |
 
 ---
 
-## Engineering Notes & Troubleshooting
+## Catatan Teknis & Troubleshooting
 
-- **ROCm 10.2 Triton FP8 Autotuner Bug:** Community `finegrained-fp8` Triton kernels can raise `TypeError: 'NoneType' object is not a mapping` in `triton/runtime/autotuner.py` on ROCm. Loading with `FineGrainedFP8Config(dequantize=True)` dequantizes FP8 checkpoints directly into BF16 rocBLAS GEMMs on MI300X with zero re-download.
-- **Ollama Tool-Calling + Reasoning Separation:** Importing raw GGUF weights without a tool-aware `TEMPLATE` causes `does not support tools` (HTTP 400) or leaks raw `<think>` tags into `message.content`. The included `Modelfile` implements the full Qwen3 `.Tools` + `.Thinking` template so coding agents receive clean tool calls and structured reasoning.
+- **Bug Autotuner Triton FP8 di ROCm 10.2:** Kernel komunitas `finegrained-fp8` dapat memicu `TypeError: 'NoneType' object is not a mapping` di `triton/runtime/autotuner.py` pada ROCm. Memuat model dengan `FineGrainedFP8Config(dequantize=True)` langsung men-dequantize bobot FP8 ke BF16 rocBLAS di MI300X tanpa perlu mengunduh ulang.
+- **Tool-Calling & Pemisahan Reasoning di Ollama:** Mengimpor file GGUF mentah tanpa `TEMPLATE` khusus menimbulkan error `does not support tools` (HTTP 400) atau membocorkan tag `<think>` ke `message.content`. `Modelfile` di repositori ini menyertakan template `.Tools` dan `.Thinking` Qwen3 lengkap agar coding agent menerima tool call dan reasoning yang bersih.
 
 ---
 
-## Quick Start
+## Mulai Cepat
 
 ### 1. Modal Serverless vLLM
 ```bash
 pip install modal
 modal token new
-modal secret create huggingface-secret HF_TOKEN=hf_xxx VLLM_API_KEY=sk-your-key
+modal secret create huggingface-secret HF_TOKEN=hf_xxx VLLM_API_KEY=sk-key-anda
 modal deploy modal/vllm_serverless.py
 ```
 
-### 2. AMD MI300X (ROCm) Notebook
-Upload `amd-rocm/mi300x_chat_benchmark.ipynb` to an AMD ROCm Jupyter environment and click **Run All**.
+### 2. Notebook AMD MI300X (ROCm)
+Unggah `amd-rocm/mi300x_chat_benchmark.ipynb` ke environment Jupyter AMD ROCm, lalu klik **Run All**.
 
-### 3. Dual-T4 Ollama OpenAI-Compatible Server
-Upload `dual-t4/ollama_openai_server.ipynb` to a dual-T4 environment (`GPU T4 x2`, Internet enabled), provide `NGROK_AUTHTOKEN` when prompted, and click **Run All**.
+### 3. Server Ollama Dual-T4 (OpenAI-Compatible)
+Unggah `dual-t4/ollama_openai_server.ipynb` ke environment dual-T4 (`GPU T4 x2`, akses internet aktif), isi `NGROK_AUTHTOKEN` saat diminta, lalu klik **Run All**.
 
-### 4. Verify with the Included Client
+### 4. Uji Endpoint dengan Klien Bawaan
 ```bash
-export LLM_BASE_URL="https://your-endpoint/v1"
-export LLM_API_KEY="your-api-key"
+export LLM_BASE_URL="https://endpoint-anda/v1"
+export LLM_API_KEY="api-key-anda"
 export LLM_MODEL="Qwen3.8-27B"
-python3 examples/test_openai_client.py "Explain KV cache quantization in 3 bullet points."
+python3 examples/test_openai_client.py "Jelaskan kuantisasi KV cache dalam 3 poin singkat."
 ```
 
 ---
 
-## Repository Structure
+## Struktur Direktori
 
 ```text
 llm-serving-toolkit/
-├── .github/workflows/ci.yml              # Syntax, notebook JSON, and secret hygiene CI
+├── .github/workflows/ci.yml              # CI validasi sintaks, JSON notebook, & secret hygiene
 ├── amd-rocm/
-│   └── mi300x_chat_benchmark.ipynb       # MI300X ROCm inference + Markdown UI + TPS meter
-├── examples/
-│   └── test_openai_client.py             # Zero-dependency streaming OpenAI client & benchmark
+│   └── mi300x_chat_benchmark.ipynb       # Inference MI300X ROCm + UI Markdown + meter TPS
 ├── dual-t4/
-│   └── ollama_openai_server.ipynb        # Dual-T4 Ollama GGUF + Tool-Calling OpenAI server
+│   └── ollama_openai_server.ipynb        # Server Ollama dual-T4 GGUF + Tool-Calling OpenAI
+├── examples/
+│   └── test_openai_client.py             # Klien streaming OpenAI & benchmark tanpa dependensi
 ├── modal/
 │   └── vllm_serverless.py                # Serverless vLLM (FP8 + MTP + scale-to-zero)
 ├── .gitignore
@@ -94,13 +94,15 @@ llm-serving-toolkit/
 └── README.md
 ```
 
-## Security
-All credentials (`HF_TOKEN`, `VLLM_API_KEY`, `NGROK_AUTHTOKEN`) are loaded strictly from environment variables, platform secrets, or runtime prompts. CI enforces a secret hygiene check on every push and pull request.
+---
+
+## Keamanan
+Seluruh kredensial (`HF_TOKEN`, `VLLM_API_KEY`, `NGROK_AUTHTOKEN`) dibaca dari environment variable, secret platform, atau prompt saat runtime. GitHub Actions CI menjalankan pemeriksaan *secret hygiene* pada setiap push dan pull request.
 
 ---
 
-## Author
+## Penulis
 
-Built and maintained by **FAJRI AG** ([@FAJRIAG](https://github.com/FAJRIAG)).
+Dibangun dan dikelola oleh **FAJRI AG** ([@FAJRIAG](https://github.com/FAJRIAG)).
 
-Licensed under the [MIT License](LICENSE).
+Berlisensi di bawah [MIT License](LICENSE).
